@@ -1,0 +1,171 @@
+<?xml version="1.0"?>
+<launch>
+    <!--
+        室内巡检机器人 Gazebo 仿真集成启动文件
+        整合 wpr_simulation 仿真环境 + inspection_robot 巡检系统
+        作者：陆智恒，机器人工程专业
+    -->
+
+    <!-- 使用仿真时间 -->
+    <param name="use_sim_time" value="true" />
+
+    <!-- ==================== 第一部分：Gazebo 仿真环境 ==================== -->
+
+    <!--
+        VMware SVGA 显卡兼容修复：
+        roslaunch 的 <env> 无法传播到 gzserver 子进程，
+        请在终端手动执行以下命令后再运行此 launch 文件：
+          export SVGA_VGPU10=0
+          export LIBGL_ALWAYS_SOFTWARE=1
+        （详见 docs/运行建议 第五节）
+    -->
+
+
+    <!-- 启动 Gazebo 并载入 slam_simple 世界 -->
+    <include file="$(find gazebo_ros)/launch/empty_world.launch">
+        <arg name="world_name" value="$(find wpr_simulation)/worlds/slam_simple.world"/>
+        <arg name="paused" value="false"/>
+        <arg name="use_sim_time" value="true"/>
+        <arg name="gui" value="true"/>
+        <arg name="recording" value="false"/>
+        <arg name="debug" value="false"/>
+    </include>
+
+    <!-- 在 Gazebo 中生成机器人 (wpb_home) -->
+    <node name="spawn_urdf" pkg="gazebo_ros" type="spawn_model" 
+          args="-file $(find wpr_simulation)/models/wpb_home.model 
+                -urdf -x 0 -y 0 -z 0 -model wpb_home" />
+
+    <!-- 机器人描述与状态发布 -->
+    <!-- 直接加载纯 URDF 文件（wpb_home.model 不是 Xacro，无需 xacro 解析） -->
+    <param name="robot_description" textfile="$(find wpr_simulation)/models/wpb_home.model" />
+    <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher" />
+    <node name="joint_state_publisher" pkg="joint_state_publisher" type="joint_state_publisher" />
+
+    <!-- ==================== 第二部分：TF 框架桥接 ==================== -->
+    <!--
+        wpr_simulation 的 TF 树:  odom → base_footprint → base_link → body_link → laser
+        inspection_robot 期望的 TF 树:  map → odom → base_link → base_laser_link (用于激光)
+        
+        需要补充的变换：
+        1. map → odom (由 gmapping/amcl 提供，建图阶段 gmapping 会发布)
+        2. base_link → base_laser_link (激光雷达在 base_link 中的位置)
+        3. 注意：wpr 中激光的 frame 是 "laser"，需要转为 "base_laser_link"
+    -->
+
+    <!-- base_link → laser 的 TF（wpr 中激光 frame 是 "laser"） -->
+    <!-- 但 wpr model 中已经有 base_link → body_link → ... → laser 的 TF 链 -->
+    <!-- 这里为 inspection_robot 添加 base_link → base_laser_link 的静态变换 -->
+    <node pkg="tf" type="static_transform_publisher" name="base_link_to_laser"
+          args="0.28 0 0.12 0 0 0 base_link base_laser_link 100" />
+
+    <!-- 注意：map → odom 变换由 gmapping slam_gmapping 动态发布，无需静态变换 -->
+
+    <!-- ==================== 第三部分：话题重映射桥接 ==================== -->
+    <!-- 将 wpr_simulation 的摄像头话题重映射到 inspection_robot 期望的话题 -->
+
+    <!-- 摄像头话题转发：/kinect2/hd/image_color_rect → /camera/image_raw（vision_detector 订阅） -->
+    <node name="camera_topic_relay" pkg="topic_tools" type="relay"
+          args="/kinect2/hd/image_color_rect /camera/image_raw" />
+
+    <!-- 摄像头话题转发：/kinect2/hd/image_color_rect → /camera/image（sensor_fusion 订阅） -->
+    <node name="camera_image_relay" pkg="topic_tools" type="relay"
+          args="/kinect2/hd/image_color_rect /camera/image" />
+
+    <!-- ==================== 第四部分：SLAM 建图 ==================== -->
+    <!-- 使用 ROS 自带的 gmapping 包（更稳定） -->
+    <node pkg="gmapping" type="slam_gmapping" name="slam_gmapping" output="screen">
+        <param name="map_update_interval" value="5.0" />
+        <param name="maxUrange" value="10.0" />
+        <param name="sigma" value="0.05" />
+        <param name="kernelSize" value="1" />
+        <param name="lstep" value="0.05" />
+        <param name="astep" value="0.05" />
+        <param name="iterations" value="5" />
+        <param name="lsigma" value="0.075" />
+        <param name="ogain" value="3.0" />
+        <param name="lskip" value="0" />
+        <param name="srr" value="0.1" />
+        <param name="srt" value="0.2" />
+        <param name="str" value="0.1" />
+        <param name="stt" value="0.2" />
+        <param name="linearUpdate" value="1.0" />
+        <param name="angularUpdate" value="0.5" />
+        <param name="temporalUpdate" value="3.0" />
+        <param name="resampleThreshold" value="0.5" />
+        <param name="particles" value="80" />
+        <param name="xmin" value="-50.0" />
+        <param name="ymin" value="-50.0" />
+        <param name="xmax" value="50.0" />
+        <param name="ymax" value="50.0" />
+        <param name="delta" value="0.05" />
+        <param name="llsamplerange" value="0.01" />
+        <param name="llsamplestep" value="0.01" />
+        <param name="lasamplerange" value="0.005" />
+        <param name="lasamplestep" value="0.005" />
+    </node>
+
+    <!-- ==================== 第五部分：inspection_robot 核心节点 ==================== -->
+
+    <!-- 传感器融合节点 -->
+    <node name="sensor_fusion" pkg="inspection_robot" type="sensor_fusion" output="screen">
+        <param name="fusion_rate" value="10.0" />
+        <param name="enable_lidar_fusion" value="true" />
+        <param name="enable_camera_fusion" value="true" />
+    </node>
+
+    <!-- 视觉检测节点 -->
+    <node name="vision_detector" pkg="inspection_robot" type="vision_detector.py" output="screen">
+        <param name="camera_topic" value="/camera/image_raw" />
+        <param name="detection_rate" value="5.0" />
+        <param name="confidence_threshold" value="0.5" />
+        <param name="enable_anomaly_detection" value="true" />
+        <param name="enable_person_detection" value="true" />
+        <param name="enable_obstacle_detection" value="true" />
+    </node>
+
+    <!-- 机器人控制节点 -->
+    <node name="robot_control" pkg="inspection_robot" type="robot_control" output="screen">
+        <param name="control_rate" value="10.0" />
+        <param name="max_linear_velocity" value="0.5" />
+        <param name="max_angular_velocity" value="1.0" />
+        <param name="safety_distance" value="0.3" />
+        <param name="emergency_stop_distance" value="0.2" />
+    </node>
+
+    <!-- 路径规划节点 -->
+    <node name="path_planner" pkg="inspection_robot" type="path_planner.py" output="screen">
+        <param name="planner_frequency" value="1.0" />
+        <param name="controller_frequency" value="5.0" />
+        <param name="max_planning_retries" value="-1" />
+        <param name="local_costmap/global_frame" value="odom" />
+        <param name="local_costmap/robot_base_frame" value="base_link" />
+        <param name="local_costmap/update_frequency" value="5.0" />
+        <param name="local_costmap/publish_frequency" value="2.0" />
+        <param name="local_costmap/width" value="6.0" />
+        <param name="local_costmap/height" value="6.0" />
+        <param name="local_costmap/resolution" value="0.05" />
+        <param name="global_costmap/global_frame" value="map" />
+        <param name="global_costmap/robot_base_frame" value="base_link" />
+        <param name="global_costmap/update_frequency" value="1.0" />
+        <param name="global_costmap/publish_frequency" value="0.5" />
+        <param name="global_costmap/width" value="20.0" />
+        <param name="global_costmap/height" value="20.0" />
+        <param name="global_costmap/resolution" value="0.1" />
+        <param name="GlobalPlanner/allow_unknown" value="true" />
+        <param name="GlobalPlanner/use_dijkstra" value="false" />
+        <param name="TrajectoryPlannerROS/max_vel_x" value="0.5" />
+        <param name="TrajectoryPlannerROS/min_vel_x" value="0.0" />
+        <param name="TrajectoryPlannerROS/max_vel_theta" value="1.0" />
+        <param name="TrajectoryPlannerROS/acc_lim_x" value="0.5" />
+        <param name="TrajectoryPlannerROS/acc_lim_theta" value="1.0" />
+        <param name="TrajectoryPlannerROS/xy_goal_tolerance" value="0.1" />
+        <param name="TrajectoryPlannerROS/yaw_goal_tolerance" value="0.1" />
+        <param name="recovery_behavior_enabled" value="true" />
+        <param name="clearing_rotation_allowed" value="true" />
+    </node>
+
+    <!-- Rviz 可视化 -->
+    <node name="rviz" pkg="rviz" type="rviz" args="-d $(find wpr_simulation)/rviz/slam.rviz" />
+
+</launch>

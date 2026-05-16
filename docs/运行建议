@@ -1,0 +1,241 @@
+# 室内巡检机器人仿真项目 - 运行指南
+# 作者：陆智恒，机器人工程专业
+
+================================================================================
+一、项目概述
+================================================================================
+
+本项目整合两个 ROS 包：
+  - wpr_simulation:  提供 Gazebo 仿真环境（室内环境 + wpb_home 机器人模型）
+  - inspection_robot: 巡检机器人核心算法（传感器融合、视觉检测、路径规划、机器人控制）
+
+整合原理：
+  wpr_simulation 在 Gazebo 中启动仿真世界和机器人模型，发布 /scan, /odom, 
+  /kinect2/hd/image_color_rect 等传感器数据；
+  inspection_robot 订阅这些数据进行 SLAM 建图、视觉检测、路径规划，发布 /cmd_vel 
+  控制机器人运动。
+
+================================================================================
+二、关键依赖检查与安装
+================================================================================
+
+运行前需要确保安装以下 ROS 包：
+
+1. wpr_simulation 依赖:
+   sudo apt install ros-noetic-gazebo-ros ros-noetic-gazebo-ros-control
+   sudo apt install ros-noetic-laser-proc ros-noetic-rgbd-launch 
+   sudo apt install ros-noetic-rosserial-python ros-noetic-rosserial-client
+   sudo apt install ros-noetic-depthimage-to-laserscan ros-noetic-openni2-launch
+   sudo apt install ros-noetic-robot-state-publisher ros-noetic-joint-state-publisher
+
+2. inspection_robot 依赖:
+   sudo apt install ros-noetic-navigation ros-noetic-amcl ros-noetic-map-server
+   sudo apt install ros-noetic-gmapping ros-noetic-move-base
+   sudo apt install ros-noetic-topic-tools ros-noetic-robot-state-publisher
+
+3. 一键安装全部依赖:
+   sudo apt update
+   sudo apt install ros-noetic-{gazebo-ros,gazebo-ros-control,laser-proc,rgbd-launch,rosserial-python,rosserial-client,depthimage-to-laserscan,openni2-launch,robot-state-publisher,joint-state-publisher,navigation,amcl,map-server,gmapping,move-base,topic-tools}
+
+   注意：键盘控制使用 wpr_simulation 自带的 keyboard_vel_ctrl，无需安装 teleop_twist_keyboard。
+
+4. 检查 Gazebo 是否能运行:
+   终端输入 gazebo --version
+   若能正常显示版本号，说明 Gazebo 安装正确。
+   
+   备选：使用 wpr_simulation 自带的 teleop.launch 测试:
+   source ~/catkin_ws/devel/setup.bash
+   roslaunch wpr_simulation teleop.launch
+
+================================================================================
+三、框架差异分析与桥接方案
+================================================================================
+
+wpr_simulation (Gazebo)         ->     inspection_robot (期望)
+------------------------------------------------------------
+TF 树:
+  odom → base_footprint         ->     odom → base_link
+  base_footprint → base_link    ->     (兼容)
+  base_link → body_link → ...   ->     (无需额外处理)
+  ... → laser                   ->     base_laser_link
+  (无)                          ->     map → odom (由 gmapping 发布)
+
+传感器话题:
+  /scan (frame_id: laser)       ->     /scan ✓ (兼容)
+  /odom                         ->     /odom ✓ (兼容)
+  /kinect2/hd/image_color_rect  ->     /camera/image_raw
+  /kinect2/hd/image_color_rect  ->     /camera/image
+
+桥接手段（已集成在 inspection_sim.launch 中）:
+  1. static_transform_publisher: base_link → base_laser_link
+  2. topic_tools relay: /kinect2/hd/image_color_rect → /camera/image_raw
+  3. topic_tools relay: /kinect2/hd/image_color_rect → /camera/image
+  4. gmapping slam_gmapping: 发布 map → odom 动态变换 + /map 占据栅格地图
+
+================================================================================
+四、编译项目
+================================================================================
+
+cd ~/catkin_ws
+catkin_make
+
+若 cmake 报错找不到包，先 source 环境：
+  source /opt/ros/noetic/setup.bash
+  catkin_make
+
+编译成功后，在工作空间中执行 source:
+  source devel/setup.bash
+
+可添加到 ~/.bashrc:
+  echo "source /home/luzhiheng/catkin_ws/devel/setup.bash" >> ~/.bashrc
+
+================================================================================
+五、仿真运行步骤
+================================================================================
+个人定义流程：
+# 1. 清理可能残留的旧 Gazebo 进程
+pkill -9 -f gzserver; pkill -9 -f gzclient; pkill -9 -f rosmaster
+
+# 2. 设置 VMware 显卡兼容环境变量（必须）
+export SVGA_VGPU10=0
+export LIBGL_ALWAYS_SOFTWARE=1
+
+# 3. 启动仿真
+source ~/catkin_ws/devel/setup.bash
+roslaunch inspection_robot inspection_sim.launch
+
+# 4. 另开终端控制机器人
+source ~/catkin_ws/devel/setup.bash
+rosrun wpr_simulation keyboard_vel_ctrl
+
+
+大模型给的：
+测试的是 inspection_sim.launch，它位于：
+  /home/luzhiheng/catkin_ws/src/inspection_robot/launch/inspection_sim.launch
+
+运行命令:
+  打开终端:
+    # 【关键】VMware 虚拟机必须先导出显卡兼容环境变量
+    export SVGA_VGPU10=0
+    export LIBGL_ALWAYS_SOFTWARE=1
+    source ~/catkin_ws/devel/setup.bash
+    roslaunch inspection_robot inspection_sim.launch
+
+启动后，将会同时启动以下组件:
+  - Gazebo (带 slam_simple 室内世界)
+  - wpb_home 机器人 (位于原点)
+  - robot_state_publisher + joint_state_publisher (TF 发布)
+  - topic_tools relay (摄像头话题转发)
+  - gmapping (SLAM 建图，发布 /map 与 map→odom 变换)
+  - sensor_fusion (传感器融合)
+  - vision_detector (视觉检测)
+  - robot_control (机器人控制)
+  - path_planner (路径规划)
+  - RViz (可视化建图过程)
+
+================================================================================
+六、常用操作步骤
+================================================================================
+
+1. 键盘控制机器人移动建图:
+   新开终端:
+     source ~/catkin_ws/devel/setup.bash
+     rosrun wpr_simulation keyboard_vel_ctrl
+   按键说明:
+     w - 向前加速    s - 向后加速
+     a - 向左加速    d - 向右加速
+     q - 左旋加速    e - 右旋加速
+     空格 - 刹车     x - 退出
+   控制机器人移动，观察 Rviz 中地图构建情况。
+
+2. 保存地图:
+   地图建好后:
+     rosrun map_server map_saver -f ~/catkin_ws/src/wpr_simulation/maps/my_map
+   这会在 maps 目录生成 my_map.yaml 和 my_map.pgm 文件。
+
+3. 仅测试仿真环境 (不含 inspection_robot):
+   source ~/catkin_ws/devel/setup.bash
+   roslaunch wpr_simulation teleop.launch
+
+4. Rviz 中查看:
+   - 添加 Map 显示: Topic选 /map
+   - 添加 LaserScan 显示: Topic选 /scan
+   - 添加 RobotModel 显示
+   - 添加 TF 显示
+
+================================================================================
+七、常见问题排查
+================================================================================
+
+Q1: Gazebo 闪退或打不开（VMware 虚拟机常见：svga_surface_destroy 崩溃）
+  A: VMware SVGA 虚拟显卡与 Gazebo 3D 渲染不兼容，需禁用硬件加速。
+     在运行 launch 前手动设置环境变量：
+       export SVGA_VGPU10=0
+       export LIBGL_ALWAYS_SOFTWARE=1
+     注意：inspection_sim.launch 已内置这两个环境变量，无需手动设置。
+     如果仍然崩溃，检查显卡驱动：gazebo --verbose
+
+Q2: 找不到 wpr_simulation 或 inspection_robot 包
+  A: 确认已 source: source ~/catkin_ws/devel/setup.bash
+     确认 catkin_make 编译成功
+
+Q3: /scan 话题没有数据
+  A: 检查 Gazebo 中机器人是否正确生成
+     检查是否有激光雷达插件在运行
+     rostopic list | grep scan
+
+Q4: gmapping 没发布 /map
+  A: 检查 gmapping 是否正确安装: rospack find gmapping
+     检查 /scan 和 /odom 话题是否有数据: rostopic hz /scan
+
+Q5: TF 报错 "base_laser_link" 不存在
+  A: 系统已包含 static_transform_publisher 发布 base_link → base_laser_link
+     检查: rosrun tf tf_echo base_link base_laser_link
+
+Q6: 摄像头话题无数据
+  A: wpr_simulation 可能未包含视觉传感器，检查:
+     rostopic list | grep kinect2
+     确认 Gazebo 世界中摄像头模型存在
+
+Q7: rviz 找不到 slam.rviz 配置文件
+  A: 已修正路径指向 wpr_simulation/rviz/slam.rviz
+
+================================================================================
+八、文件结构说明
+================================================================================
+
+关键文件:
+  src/wpr_simulation/                # Gazebo 仿真环境
+    models/wpb_home.model            # 机器人 URDF 模型
+    worlds/slam_simple.world         # 仿真世界
+    launch/teleop.launch            # 原装启动文件(仅仿真)
+    rviz/slam.rviz                  # Rviz 可视化配置
+
+  src/inspection_robot/             # 巡检机器人算法
+    launch/inspection_sim.launch    # ★ 集成仿真启动文件
+    launch/inspection_robot.launch  # 原装启动文件(需真实硬件)
+    src/robot_control.cpp           # C++ 机器人控制节点
+    src/sensor_fusion.cpp           # C++ 传感器融合节点
+    scripts/path_planner.py         # Python 路径规划节点
+    scripts/vision_detector.py      # Python 视觉检测节点
+    scripts/mapping_node.py         # Python 建图节点
+
+  docs/
+    运行建议                         # 本文件
+    项目分析与修改方案.md             # 前期分析文档
+
+================================================================================
+九、注意事项
+================================================================================
+
+1. 确保 Gazebo 能正常运行，尤其是显卡驱动/渲染问题
+2. 首次运行 Gazebo 会下载模型，需要网络连接
+3. gmapping 需要机器人移动时才能有效建图，静止时不会更新地图
+4. vision_detector.py 依赖 OpenCV，需要: pip install opencv-python
+5. 仿真时间 use_sim_time 已设为 true，所有节点同步使用 Gazebo 的仿真时钟
+6. 若需要将 inspection_robot 独立用于真实硬件，请参考:
+   roslaunch inspection_robot inspection_robot.launch
+7. 环境系统: ROS Noetic, Ubuntu 20.04, Linux 5.15
+8. 键盘控制使用 wpr_simulation 自带的 keyboard_vel_ctrl (rosrun wpr_simulation keyboard_vel_ctrl)
+
+================================================================================

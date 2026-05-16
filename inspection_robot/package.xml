@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>inspection_robot</name>
+  <version>1.0.0</version>
+  <description>基于ROS的室内巡检机器人系统</description>
+
+  <maintainer email="luzhiheng@example.com">陆智恒</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  
+  <depend>roscpp</depend>
+  <depend>rospy</depend>
+  <depend>std_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>tf</depend>
+  <depend>visualization_msgs</depend>
+</package>

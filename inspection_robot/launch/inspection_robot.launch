@@ -1,0 +1,173 @@
+<?xml version="1.0"?>
+<launch>
+    <!--
+        基于ROS的室内巡检机器人系统启动文件
+        作者：陆智恒，机器人工程专业
+    -->
+
+    <!-- 参数服务器设置 -->
+    <param name="use_sim_time" value="false" />
+
+    <!-- 传感器融合节点 -->
+    <node name="sensor_fusion" pkg="inspection_robot" type="sensor_fusion" output="screen">
+        <param name="fusion_rate" value="10.0" />
+        <param name="enable_lidar_fusion" value="true" />
+        <param name="enable_camera_fusion" value="true" />
+    </node>
+
+    <!-- 建图节点 (Gmapping SLAM) -->
+    <node name="gmapping_slam" pkg="inspection_robot" type="mapping_node.py" output="screen">
+        <param name="map_update_interval" value="5.0" />
+        <param name="maxUrange" value="10.0" />
+        <param name="sigma" value="0.05" />
+        <param name="kernelSize" value="1" />
+        <param name="lstep" value="0.05" />
+        <param name="astep" value="0.05" />
+        <param name="iterations" value="5" />
+        <param name="lsigma" value="0.075" />
+        <param name="ogain" value="3.0" />
+        <param name="lskip" value="0" />
+        <param name="srr" value="0.1" />
+        <param name="srt" value="0.2" />
+        <param name="str" value="0.1" />
+        <param name="stt" value="0.2" />
+        <param name="linearUpdate" value="1.0" />
+        <param name="angularUpdate" value="0.5" />
+        <param name="temporalUpdate" value="3.0" />
+        <param name="resampleThreshold" value="0.5" />
+        <param name="particles" value="80" />
+        <param name="xmin" value="-50.0" />
+        <param name="ymin" value="-50.0" />
+        <param name="xmax" value="50.0" />
+        <param name="ymax" value="50.0" />
+        <param name="delta" value="0.05" />
+        <param name="llsamplerange" value="0.01" />
+        <param name="llsamplestep" value="0.01" />
+        <param name="lasamplerange" value="0.005" />
+        <param name="lasamplestep" value="0.005" />
+    </node>
+
+    <!-- AMCL定位节点 -->
+    <node name="amcl" pkg="amcl" type="amcl" output="screen">
+        <param name="min_particles" value="100" />
+        <param name="max_particles" value="5000" />
+        <param name="kld_err" value="0.01" />
+        <param name="kld_z" value="0.99" />
+        <param name="update_min_d" value="0.2" />
+        <param name="update_min_a" value="0.5" />
+        <param name="resample_interval" value="1" />
+        <param name="transform_tolerance" value="0.1" />
+        <param name="recovery_alpha_slow" value="0.0" />
+        <param name="recovery_alpha_fast" value="0.0" />
+        <param name="initial_pose_x" value="0.0" />
+        <param name="initial_pose_y" value="0.0" />
+        <param name="initial_pose_a" value="0.0" />
+        <param name="gui_publish_rate" value="10.0" />
+
+        <param name="laser_max_range" value="10.0" />
+        <param name="laser_max_beams" value="30" />
+        <param name="laser_z_hit" value="0.95" />
+        <param name="laser_z_short" value="0.1" />
+        <param name="laser_z_max" value="0.05" />
+        <param name="laser_z_rand" value="0.05" />
+        <param name="laser_sigma_hit" value="0.2" />
+        <param name="laser_lambda_short" value="0.1" />
+        <param name="laser_likelihood_max_dist" value="2.0" />
+        <param name="laser_model_type" value="likelihood_field" />
+
+        <param name="odom_model_type" value="diff" />
+        <param name="odom_alpha1" value="0.2" />
+        <param name="odom_alpha2" value="0.2" />
+        <param name="odom_alpha3" value="0.2" />
+        <param name="odom_alpha4" value="0.2" />
+        <param name="odom_frame_id" value="odom" />
+        <param name="base_frame_id" value="base_link" />
+        <param name="global_frame_id" value="map" />
+        <param name="tf_broadcast" value="true" />
+    </node>
+
+    <!-- 路径规划节点 -->
+    <node name="path_planner" pkg="inspection_robot" type="path_planner.py" output="screen">
+        <param name="planner_frequency" value="1.0" />
+        <param name="controller_frequency" value="5.0" />
+        <param name="max_planning_retries" value="-1" />
+
+        <!-- 代价地图参数 -->
+        <param name="local_costmap/obstacle_layer/scan/topic" value="/scan" />
+        <param name="local_costmap/obstacle_layer/scan/sensor_frame" value="base_laser_link" />
+        <param name="local_costmap/global_frame" value="odom" />
+        <param name="local_costmap/robot_base_frame" value="base_link" />
+        <param name="local_costmap/update_frequency" value="5.0" />
+        <param name="local_costmap/publish_frequency" value="2.0" />
+        <param name="local_costmap/width" value="6.0" />
+        <param name="local_costmap/height" value="6.0" />
+        <param name="local_costmap/resolution" value="0.05" />
+
+        <param name="global_costmap/global_frame" value="map" />
+        <param name="global_costmap/robot_base_frame" value="base_link" />
+        <param name="global_costmap/update_frequency" value="1.0" />
+        <param name="global_costmap/publish_frequency" value="0.5" />
+        <param name="global_costmap/width" value="20.0" />
+        <param name="global_costmap/height" value="20.0" />
+        <param name="global_costmap/resolution" value="0.1" />
+
+        <!-- 全局规划器参数 -->
+        <param name="GlobalPlanner/allow_unknown" value="true" />
+        <param name="GlobalPlanner/use_dijkstra" value="false" />
+        <param name="GlobalPlanner/use_quadratic" value="true" />
+        <param name="GlobalPlanner/use_grid_path" value="false" />
+        <param name="GlobalPlanner/old_navfn_behavior" value="false" />
+
+        <!-- 局部规划器参数 -->
+        <param name="TrajectoryPlannerROS/max_vel_x" value="0.5" />
+        <param name="TrajectoryPlannerROS/min_vel_x" value="0.0" />
+        <param name="TrajectoryPlannerROS/max_vel_theta" value="1.0" />
+        <param name="TrajectoryPlannerROS/min_vel_theta" value="-1.0" />
+        <param name="TrajectoryPlannerROS/min_in_place_vel_theta" value="0.4" />
+        <param name="TrajectoryPlannerROS/acc_lim_x" value="0.5" />
+        <param name="TrajectoryPlannerROS/acc_lim_theta" value="1.0" />
+        <param name="TrajectoryPlannerROS/escape_vel" value="-0.1" />
+        <param name="TrajectoryPlannerROS/xy_goal_tolerance" value="0.1" />
+        <param name="TrajectoryPlannerROS/yaw_goal_tolerance" value="0.1" />
+        <param name="TrajectoryPlannerROS/latch_xy_goal_tolerance" value="false" />
+        <param name="TrajectoryPlannerROS/oscillation_reset_dist" value="0.05" />
+        <param name="TrajectoryPlannerROS/oscillation_reset_angle" value="0.2" />
+        <param name="TrajectoryPlannerROS/prune_plan" value="true" />
+        <param name="TrajectoryPlannerROS/forward_point_distance" value="0.325" />
+        <param name="TrajectoryPlannerROS/max_scaling_factor" value="0.2" />
+        <param name="TrajectoryPlannerROS/max_acceleration" value="1.0" />
+
+        <!-- 恢复行为参数 -->
+        <param name="recovery_behavior_enabled" value="true" />
+        <param name="clearing_rotation_allowed" value="true" />
+        <param name="conservative_reset_dist" value="3.0" />
+    </node>
+
+    <!-- 视觉检测节点 -->
+    <node name="vision_detector" pkg="inspection_robot" type="vision_detector.py" output="screen">
+        <param name="camera_topic" value="/camera/rgb/image_raw" />
+        <param name="detection_rate" value="5.0" />
+        <param name="confidence_threshold" value="0.5" />
+        <param name="enable_anomaly_detection" value="true" />
+        <param name="enable_person_detection" value="true" />
+        <param name="enable_obstacle_detection" value="true" />
+    </node>
+
+    <!-- 机器人控制节点 -->
+    <node name="robot_control" pkg="inspection_robot" type="robot_control" output="screen">
+        <param name="control_rate" value="10.0" />
+        <param name="max_linear_velocity" value="0.5" />
+        <param name="max_angular_velocity" value="1.0" />
+        <param name="safety_distance" value="0.3" />
+        <param name="emergency_stop_distance" value="0.2" />
+    </node>
+
+    <!-- TF静态变换 -->
+    <node pkg="tf" type="static_transform_publisher" name="base_link_to_laser"
+          args="0.2 0 0.1 0 0 0 base_link base_laser_link 100" />
+    <node pkg="tf" type="static_transform_publisher" name="base_link_to_camera"
+          args="0.15 0 0.2 0 0 0 base_link camera_link 100" />
+    <node pkg="tf" type="static_transform_publisher" name="map_to_odom"
+          args="0 0 0 0 0 0 map odom 100" />
+
+</launch>

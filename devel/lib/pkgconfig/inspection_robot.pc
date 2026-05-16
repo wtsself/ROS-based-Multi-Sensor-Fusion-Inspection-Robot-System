@@ -1,0 +1,8 @@
+prefix=/home/luzhiheng/catkin_ws/devel
+
+Name: inspection_robot
+Description: Description of inspection_robot
+Version: 1.0.0
+Cflags: 
+Libs: -L${prefix}/lib 
+Requires: 

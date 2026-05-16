@@ -1,0 +1,31 @@
+# 通用 costmap 参数（全局和局部 costmap 共用）
+# 这些参数会被 global_costmap 和 local_costmap 两个命名空间加载
+
+# 机器人足迹（多边形顶点，以 base_link 为中心）
+footprint: [[-0.25, -0.2], [-0.25, 0.2], [0.25, 0.2], [0.25, -0.2]]
+# 或者使用圆形足迹：
+# robot_radius: 0.25
+
+# 传感器观测源
+observation_sources: scan
+
+scan:
+  data_type: LaserScan
+  topic: /scan
+  marking: true
+  clearing: true
+  min_obstacle_height: 0.0
+  max_obstacle_height: 2.0
+  obstacle_range: 3.0
+  raytrace_range: 3.5
+  inf_is_valid: false
+
+# 膨胀层
+inflation_radius: 0.3
+cost_scaling_factor: 5.0
+
+# 图层顺序
+plugins:
+  - {name: static_layer,    type: "costmap_2d::StaticLayer"}
+  - {name: obstacle_layer,  type: "costmap_2d::ObstacleLayer"}
+  - {name: inflation_layer, type: "costmap_2d::InflationLayer"}

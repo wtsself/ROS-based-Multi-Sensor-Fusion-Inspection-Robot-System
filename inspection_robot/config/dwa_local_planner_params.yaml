@@ -1,0 +1,49 @@
+# DWA 局部规划器参数
+
+DWAPlannerROS:
+  # 机器人速度限制
+  max_vel_x: 0.5
+  min_vel_x: -0.1
+  max_vel_y: 0.0        # diff drive 不允许横向移动
+  min_vel_y: 0.0
+  max_vel_trans: 0.5
+  min_vel_trans: 0.05
+  max_vel_theta: 1.0
+  min_vel_theta: -1.0
+  min_in_place_vel_theta: 0.2
+
+  # 加速度限制
+  acc_lim_x: 1.0
+  acc_lim_y: 0.0
+  acc_lim_theta: 1.5
+
+  # 目标容差
+  xy_goal_tolerance: 0.1
+  yaw_goal_tolerance: 0.1
+  latch_xy_goal_tolerance: false
+
+  # 前向模拟
+  sim_time: 2.0
+  sim_granularity: 0.05
+  vx_samples: 10
+  vtheta_samples: 20
+
+  # 轨迹评分（权重）
+  path_distance_bias: 32.0
+  goal_distance_bias: 24.0
+  occdist_scale: 0.05
+
+  # 其他
+  forward_point_distance: 0.3
+  stop_time_buffer: 0.2
+  scaling_speed: 0.25
+  max_scaling_factor: 0.2
+
+  # 是否发布 cost_grid（用于调试）
+  publish_cost_grid_pc: false
+
+  # 全局坐标系下的 plan
+  global_frame_id: odom
+
+  # 修剪 plan（只考虑局部范围内的 plan 点）
+  prune_plan: true

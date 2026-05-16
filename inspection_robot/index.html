@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>基于ROS的室内巡检机器人系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .robot-animation {
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .sensor-pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- 导航栏 -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-robot text-blue-600 text-2xl"></i>
+                    <span class="text-xl font-bold text-gray-800">室内巡检机器人系统</span>
+                </div>
+                <div class="flex space-x-6">
+                    <a href="#overview" class="text-gray-600 hover:text-blue-600 transition">系统概述</a>
+                    <a href="#architecture" class="text-gray-600 hover:text-blue-600 transition">系统架构</a>
+                    <a href="#features" class="text-gray-600 hover:text-blue-600 transition">核心功能</a>
+                    <a href="#demo" class="text-gray-600 hover:text-blue-600 transition">功能演示</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero区域 -->
+    <section id="overview" class="bg-gradient-to-r from-blue-600 to-purple-700 text-white py-20">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <h1 class="text-5xl font-bold mb-6">基于ROS的室内巡检机器人系统</h1>
+            <p class="text-xl mb-8 opacity-90">机器人工程专业毕业设计课题</p>
+            <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-8 max-w-4xl mx-auto">
+                <div class="flex items-center justify-center mb-6">
+                    <i class="fas fa-building text-4xl mr-4"></i>
+                    <h2 class="text-2xl font-semibold">应用场景</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
+                    <div class="bg-white/20 p-4 rounded-lg">
+                        <i class="fas fa-home text-2xl mb-2"></i>
+                        <h3 class="font-semibold mb-2">室内巡检</h3>
+                        <p class="text-sm opacity-90">办公区域、实验室等室内环境自主巡检</p>
+                    </div>
+                    <div class="bg-white/20 p-4 rounded-lg">
+                        <i class="fas fa-building text-2xl mb-2"></i>
+                        <h3 class="font-semibold mb-2">环境监控</h3>
+                        <p class="text-sm opacity-90">全天候环境状态监测与异常报警</p>
+                    </div>
+                    <div class="bg-white/20 p-4 rounded-lg">
+                        <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+                        <h3 class="font-semibold mb-2">安全检测</h3>
+                        <p class="text-sm opacity-90">实时目标检测与安全隐患预警</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 系统架构 -->
+    <section id="architecture" class="py-16 bg-white">
+        <div class="max-w-7xl mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12 text-gray-800">系统架构设计</h2>
+            
+            <div class="bg-gray-50 rounded-2xl p-8 mb-8">
+                <h3 class="text-2xl font-semibold mb-6 text-center">五层系统架构</h3>
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                    <div class="bg-blue-100 p-4 rounded-lg text-center">
+                        <i class="fas fa-desktop text-3xl text-blue-600 mb-2"></i>
+                        <h4 class="font-semibold">控制层</h4>
+                        <p class="text-sm mt-2">PC端远程控制与可视化界面</p>
+                    </div>
+                    <div class="bg-green-100 p-4 rounded-lg text-center">
+                        <i class="fab fa-ubuntu text-3xl text-green-600 mb-2"></i>
+                        <h4 class="font-semibold">ROS系统层</h4>
+                        <p class="text-sm mt-2">Ubuntu + ROS核心系统</p>
+                    </div>
+                    <div class="bg-yellow-100 p-4 rounded-lg text-center">
+                        <i class="fas fa-cogs text-3xl text-yellow-600 mb-2"></i>
+                        <h4 class="font-semibold">驱动层</h4>
+                        <p class="text-sm mt-2">传感器与电机驱动控制</p>
+                    </div>
+                    <div class="bg-purple-100 p-4 rounded-lg text-center">
+                        <i class="fas fa-microchip text-3xl text-purple-600 mb-2"></i>
+                        <h4 class="font-semibold">计算层</h4>
+                        <p class="text-sm mt-2">嵌入式AI计算与感知处理</p>
+                    </div>
+                    <div class="bg-red-100 p-4 rounded-lg text-center">
+                        <i class="fas fa-robot text-3xl text-red-600 mb-2"></i>
+                        <h4 class="font-semibold">硬件层</h4>
+                        <p class="text-sm mt-2">机器人本体与传感器</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 机器人硬件展示 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                <div class="bg-gray-900 rounded-2xl p-8 text-white">
+                    <h3 class="text-2xl font-semibold mb-6 text-center">推荐硬件配置</h3>
+                    <div class="space-y-4">
+                        <div class="flex items-center p-3 bg-gray-800 rounded-lg">
+                            <i class="fas fa-microchip text-blue-400 text-xl mr-4"></i>
+                            <div>
+                                <h4 class="font-semibold">Jetson Nano / 工控机</h4>
+                                <p class="text-sm text-gray-300">AI计算与数据处理核心</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center p-3 bg-gray-800 rounded-lg">
+                            <i class="fas fa-satellite-dish text-green-400 text-xl mr-4"></i>
+                            <div>
+                                <h4 class="font-semibold">激光雷达</h4>
+                                <p class="text-sm text-gray-300">360°环境扫描与建图</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center p-3 bg-gray-800 rounded-lg">
+                            <i class="fas fa-camera text-purple-400 text-xl mr-4"></i>
+                            <div>
+                                <h4 class="font-semibold">深度相机</h4>
+                                <p class="text-sm text-gray-300">高清视觉检测与识别</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center p-3 bg-gray-800 rounded-lg">
+                            <i class="fas fa-cog text-yellow-400 text-xl mr-4"></i>
+                            <div>
+                                <h4 class="font-semibold">全向移动底盘</h4>
+                                <p class="text-sm text-gray-300">四轮全向移动平台</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-center">
+                    <div class="robot-animation inline-block">
+                        <div class="bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl p-8 shadow-2xl">
+                            <div class="bg-gray-800 rounded-lg p-6 mb-4">
+                                <div class="flex justify-center space-x-4 mb-4">
+                                    <div class="sensor-pulse w-3 h-3 bg-red-500 rounded-full"></div>
+                                    <div class="sensor-pulse w-3 h-3 bg-green-500 rounded-full animation-delay-1000"></div>
+                                    <div class="sensor-pulse w-3 h-3 bg-blue-500 rounded-full animation-delay-2000"></div>
+                                </div>
+                                <div class="bg-gray-700 rounded p-4">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <span class="text-green-400 text-sm">● 运行中</span>
+                                        <span class="text-gray-400 text-sm">巡检模式</span>
+                                    </div>
+                                    <div class="bg-black rounded p-2 text-green-400 font-mono text-sm">
+                                        > 检测到目标<br>
+                                        > 路径规划中...<br>
+                                        > 避障完成
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex justify-center">
+                                <div class="w-16 h-8 bg-gray-300 rounded-full"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 核心功能 -->
+    <section id="features" class="py-16 bg-gray-50">
+        <div class="max-w-7xl mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12 text-gray-800">核心功能特性</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+                <div class="bg-white p-6 rounded-2xl shadow-lg border-l-4 border-blue-500">
+                    <i class="fas fa-map-marked-alt text-blue-500 text-2xl mb-4"></i>
+                    <h3 class="text-xl font-semibold mb-3">智能建图</h3>
+                    <p class="text-gray-600">基于粒子滤波的Gmapping算法，实现高精度环境建图与AMCL重定位</p>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-lg border-l-4 border-green-500">
+                    <i class="fas fa-route text-green-500 text-2xl mb-4"></i>
+                    <h3 class="text-xl font-semibold mb-3">路径规划</h3>
+                    <p class="text-gray-600">A*全局路径规划 + DWA局部路径规划，实现智能导航与避障</p>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-lg border-l-4 border-purple-500">
+                    <i class="fas fa-eye text-purple-500 text-2xl mb-4"></i>
+                    <h3 class="text-xl font-semibold mb-3">视觉检测</h3>
+                    <p class="text-gray-600">基于深度学习的目标检测算法，支持多种检测后端与可配置检测任务</p>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-lg border-l-4 border-red-500">
+                    <i class="fas fa-sync-alt text-red-500 text-2xl mb-4"></i>
+                    <h3 class="text-xl font-semibold mb-3">多传感器融合</h3>
+                    <p class="text-gray-600">激光雷达、深度相机、IMU等多传感器数据融合处理</p>
+                </div>
+            </div>
+
+            <!-- 算法性能对比 -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+                <h3 class="text-2xl font-semibold mb-6 text-center">目标检测算法性能参考</h3>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div>
+                        <canvas id="performanceChart" width="400" height="300"></canvas>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="p-4 bg-blue-50 rounded-lg">
+                            <h4 class="font-semibold text-blue-800">高准确率</h4>
+                            <p class="text-blue-600">主流目标检测算法准确率可达90%以上</p>
+                        </div>
+                        <div class="p-4 bg-green-50 rounded-lg">
+                            <h4 class="font-semibold text-green-800">实时检测</h4>
+                            <p class="text-green-600">支持实时视频流检测，可在嵌入式平台高效运行</p>
+                        </div>
+                        <div class="p-4 bg-purple-50 rounded-lg">
+                            <h4 class="font-semibold text-purple-800">模块化设计</h4>
+                            <p class="text-purple-600">可灵活配置检测后端（模拟/OpenCV/YOLO），适应不同场景需求</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 功能演示 -->
+    <section id="demo" class="py-16 bg-white">
+        <div class="max-w-7xl mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12 text-gray-800">系统功能演示</h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+                <div class="bg-gray-900 rounded-2xl p-6 text-white">
+                    <h3 class="text-xl font-semibold mb-4 text-center">ROS节点通信架构</h3>
+                    <div class="bg-gray-800 rounded-lg p-4 font-mono text-sm">
+                        <div class="text-green-400 mb-2">$ rosnode list</div>
+                        <div class="space-y-1 ml-4">
+                            <div>/robot_control</div>
+                            <div>/sensor_fusion</div>
+                            <div>/path_planner</div>
+                            <div>/vision_detector</div>
+                            <div>/mapping_node</div>
+                            <div>/move_base</div>
+                            <div>/amcl</div>
+                        </div>
+                        <div class="text-green-400 mt-4 mb-2">$ rostopic list</div>
+                        <div class="space-y-1 ml-4">
+                            <div>/scan</div>
+                            <div>/camera/rgb/image_raw</div>
+                            <div>/cmd_vel</div>
+                            <div>/map</div>
+                            <div>/detection_results</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl p-6 text-white">
+                    <h3 class="text-xl font-semibold mb-4 text-center">实时检测状态</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center p-3 bg-white/20 rounded">
+                            <span>目标检测</span>
+                            <span class="bg-green-500 px-2 py-1 rounded text-sm">正常</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-white/20 rounded">
+                            <span>异常行为监测</span>
+                            <span class="bg-green-500 px-2 py-1 rounded text-sm">未检测到</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-white/20 rounded">
+                            <span>环境建图</span>
+                            <span class="bg-blue-500 px-2 py-1 rounded text-sm">进行中</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-white/20 rounded">
+                            <span>路径规划</span>
+                            <span class="bg-green-500 px-2 py-1 rounded text-sm">就绪</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 交互演示 -->
+            <div class="bg-gray-50 rounded-2xl p-8">
+                <h3 class="text-2xl font-semibold mb-6 text-center">巡检流程演示</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="text-center">
+                        <div class="bg-white rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4 shadow-lg">
+                            <i class="fas fa-map text-3xl text-blue-500"></i>
+                        </div>
+                        <h4 class="font-semibold mb-2">环境建图</h4>
+                        <p class="text-sm text-gray-600">激光雷达扫描环境，构建精确地图</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="bg-white rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4 shadow-lg">
+                            <i class="fas fa-route text-3xl text-green-500"></i>
+                        </div>
+                        <h4 class="font-semibold mb-2">路径规划</h4>
+                        <p class="text-sm text-gray-600">A*算法规划最优巡检路径</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="bg-white rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4 shadow-lg">
+                            <i class="fas fa-shield-alt text-3xl text-red-500"></i>
+                        </div>
+                        <h4 class="font-semibold mb-2">安全检测</h4>
+                        <p class="text-sm text-gray-600">实时检测安全隐患并预警</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 底部信息 -->
+    <footer class="bg-gray-800 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                    <h3 class="text-xl font-semibold mb-4">项目信息</h3>
+                    <p class="text-gray-300 mb-4">
+                        本项目为机器人工程专业本科毕业设计课题，基于ROS开发平台实现室内巡检机器人系统，涵盖自主建图、路径规划和目标检测等功能。
+                    </p>
+                    <div class="flex space-x-4">
+                        <i class="fab fa-ubuntu text-2xl"></i>
+                        <i class="fab fa-python text-2xl"></i>
+                        <i class="fas fa-robot text-2xl"></i>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold mb-4">技术特点</h3>
+                    <ul class="text-gray-300 space-y-2">
+                        <li>• 激光雷达与深度相机多传感器融合</li>
+                        <li>• 深度学习目标检测</li>
+                        <li>• A* + DWA路径规划算法</li>
+                        <li>• Gmapping SLAM建图技术</li>
+                        <li>• 全天候自主巡检能力</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-8 pt-8 text-center text-gray-400">
+                <p>机器人工程专业本科毕业设计</p>
+                <p class="mt-2">作者：陆智恒</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 性能对比图表
+        const ctx = document.getElementById('performanceChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['SSD', 'YOLOv5', 'YOLOv8', 'YOLOv11'],
+                datasets: [{
+                    label: 'mAP (%)',
+                    data: [88.5, 91.2, 94.3, 96.8],
+                    backgroundColor: [
+                        'rgba(255, 99, 132, 0.8)',
+                        'rgba(54, 162, 235, 0.8)',
+                        'rgba(255, 206, 86, 0.8)',
+                        'rgba(75, 192, 192, 0.8)'
+                    ],
+                    borderColor: [
+                        'rgb(255, 99, 132)',
+                        'rgb(54, 162, 235)',
+                        'rgb(255, 206, 86)',
+                        'rgb(75, 192, 192)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    title: {
+                        display: true,
+                        text: '目标检测算法准确率对比（参考数据）'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        title: {
+                            display: true,
+                            text: '准确率 (%)'
+                        }
+                    }
+                }
+            }
+        });
+
+        // 模拟传感器数据更新
+        function updateSensorData() {
+            const statusElements = document.querySelectorAll('.bg-white\\/20 .bg-green-500, .bg-white\\/20 .bg-blue-500');
+            statusElements.forEach(el => {
+                if (Math.random() > 0.8) {
+                    el.classList.remove('bg-green-500', 'bg-blue-500');
+                    el.classList.add('bg-yellow-500');
+                    el.textContent = '检测中';
+                }
+            });
+        }
+
+        setInterval(updateSensorData, 3000);
+    </script>
+</body>
+</html>

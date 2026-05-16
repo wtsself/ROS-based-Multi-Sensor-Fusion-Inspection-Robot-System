@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<launch>
+    <!--
+        自包含导航启动文件（使用自建地图 simple_office / slam_simple）
+        只依赖标准 ROS 包：map_server, amcl, move_base, global_planner, dwa_local_planner
+    -->
+
+    <!-- 可配置参数 -->
+    <arg name="world_name" default="$(find wpr_simulation)/worlds/slam_simple.world"/>
+    <arg name="map_file" default="$(find wpr_simulation)/maps/slam_simple.yaml"/>
+
+    <param name="use_sim_time" value="true" />
+
+    <!--
+        如果遇到 libGL / GLXBadContext 错误：
+        请在运行 roslaunch 之前先在终端执行:
+          export SVGA_VGPU10=0
+          export LIBGL_ALWAYS_SOFTWARE=1
+        然后重新运行此 launch 文件。
+    -->
+
+    <!-- ===== Gazebo 仿真环境（直接启动，不使用 empty_world.launch 以避免参数传递问题）===== -->
+    <env name="GAZEBO_RESOURCE_PATH" value="$(find wpr_simulation):$(optenv GAZEBO_RESOURCE_PATH)" />
+    <node name="gazebo" pkg="gazebo_ros" type="gzserver" output="screen"
+          args="$(arg world_name)" />
+    <node name="gazebo_gui" pkg="gazebo_ros" type="gzclient" output="screen" />
+
+    <!-- 生成机器人 -->
+    <node name="spawn_urdf" pkg="gazebo_ros" type="spawn_model"
+          args="-file $(find wpr_simulation)/models/wpb_home.model -urdf -x 0 -y 0 -z 0 -model wpb_home" />
+
+    <!-- 机器人描述与状态发布 -->
+    <param name="robot_description" textfile="$(find wpr_simulation)/models/wpb_home.model" />
+    <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher" />
+    <node name="joint_state_publisher" pkg="joint_state_publisher" type="joint_state_publisher" />
+
+    <!-- ===== TF 补充 ===== -->
+    <!-- base_link → base_laser_link (用于 AMCL 和 move_base) -->
+    <node pkg="tf" type="static_transform_publisher" name="base_link_to_laser"
+          args="0.28 0 0.12 0 0 0 base_link base_laser_link 100" />
+
+    <!-- ===== 地图服务 ===== -->
+    <node name="map_server" pkg="map_server" type="map_server" args="$(arg map_file)"/>
+
+    <!-- ===== AMCL 定位 ===== -->
+    <node pkg="amcl" type="amcl" name="amcl" output="screen">
+        <!-- 里程计模型 -->
+        <param name="odom_model_type" value="diff"/>
+        <param name="odom_alpha1" value="0.2"/>
+        <param name="odom_alpha2" value="0.2"/>
+        <param name="odom_alpha3" value="0.2"/>
+        <param name="odom_alpha4" value="0.2"/>
+        <!-- 初始位姿 -->
+        <param name="initial_pose_x" value="0"/>
+        <param name="initial_pose_y" value="0"/>
+        <param name="initial_pose_a" value="0"/>
+        <!-- 激光参数 -->
+        <param name="laser_min_range" value="0.1"/>
+        <param name="laser_max_range" value="10.0"/>
+        <param name="laser_z_hit" value="0.95"/>
+        <param name="laser_z_rand" value="0.05"/>
+        <param name="laser_z_max" value="0.05"/>
+        <param name="laser_model_type" value="likelihood_field"/>
+        <param name="laser_likelihood_max_dist" value="2.0"/>
+        <!-- 粒子滤波器 -->
+        <param name="min_particles" value="100"/>
+        <param name="max_particles" value="500"/>
+        <param name="kld_err" value="0.05"/>
+        <param name="kld_z" value="0.99"/>
+        <param name="update_min_d" value="0.1"/>
+        <param name="update_min_a" value="0.1"/>
+        <param name="resample_interval" value="2"/>
+    </node>
+
+    <!-- ===== move_base 导航核心 ===== -->
+    <node pkg="move_base" type="move_base" respawn="false" name="move_base" output="screen">
+        <!-- 全局 costmap -->
+        <rosparam file="$(find inspection_robot)/config/costmap_common_params.yaml" command="load" ns="global_costmap" />
+        <rosparam file="$(find inspection_robot)/config/global_costmap_params.yaml" command="load" />
+        <!-- 局部 costmap -->
+        <rosparam file="$(find inspection_robot)/config/costmap_common_params.yaml" command="load" ns="local_costmap" />
+        <rosparam file="$(find inspection_robot)/config/local_costmap_params.yaml" command="load" />
+        <!-- 局部规划器 -->
+        <rosparam file="$(find inspection_robot)/config/dwa_local_planner_params.yaml" command="load" />
+        <!-- 全局规划器和局部规划器 -->
+        <param name="base_global_planner" value="global_planner/GlobalPlanner" />
+        <param name="base_local_planner" value="dwa_local_planner/DWAPlannerROS" />
+        <param name="GlobalPlanner/use_dijkstra" value="true" />
+        <param name="controller_frequency" value="10.0" />
+    </node>
+
+    <!-- ===== RViz 可视化 ===== -->
+    <node name="rviz" pkg="rviz" type="rviz" args="-d $(find inspection_robot)/rviz/navigation.rviz" />
+
+</launch>
